@@ -1,40 +1,30 @@
-# SPDX-FileCopyrightText: © 2024 Tiny Tapeout
+# SPDX-FileCopyrightText: © 2026 Brendon Choo
 # SPDX-License-Identifier: Apache-2.0
 
 import cocotb
-from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles
 
 
 @cocotb.test()
-async def test_project(dut):
-    dut._log.info("Start")
+async def test_all_two_bit_additions(dut):
+    """Check all 16 combinations of two unsigned 2-bit operands."""
 
-    # Set the clock period to 10 us (100 KHz)
-    clock = Clock(dut.clk, 10, unit="us")
-    cocotb.start_soon(clock.start())
-
-    # Reset
-    dut._log.info("Reset")
     dut.ena.value = 1
-    dut.ui_in.value = 0
-    dut.uio_in.value = 0
-    dut.rst_n.value = 0
-    await ClockCycles(dut.clk, 10)
+    dut.clk.value = 0
     dut.rst_n.value = 1
+    dut.uio_in.value = 0
 
-    dut._log.info("Test project behavior")
+    for a in range(4):
+        for b in range(4):
+            dut.ui_in.value = (b << 2) | a
+            await cocotb.triggers.Timer(1, unit="ns")
 
-    # Set the input values you want to test
-    dut.ui_in.value = 20
-    dut.uio_in.value = 30
+            expected = a + b
+            actual = int(dut.uo_out.value)
 
-    # Wait for one clock cycle to see the output values
-    await ClockCycles(dut.clk, 1)
+            assert actual == expected, (
+                f"A={a:02b}, B={b:02b}: "
+                f"expected {expected:03b}, got {actual:08b}"
+            )
 
-    # The following assersion is just an example of how to check the output values.
-    # Change it to match the actual expected output of your module:
-    assert dut.uo_out.value == 50
-
-    # Keep testing the module by changing the input values, waiting for
-    # one or more clock cycles, and asserting the expected output values.
+            assert int(dut.uio_out.value) == 0
+            assert int(dut.uio_oe.value) == 0
